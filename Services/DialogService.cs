@@ -28,10 +28,47 @@ public class DialogService
         return options.ShowDialog() == true;
     }
 
+    // The Background Options window is created once and reused (hidden, not closed) so that opening it
+    // does not rebuild the whole thumbnail grid every time.
+    private BackgroundOptionsWindow? _backgroundWindow;
+
+    /// <summary>Creates the Background Options window ahead of time, hidden, so the first opening is instant too.</summary>
+    public void PrewarmBackgroundDialog(Window owner, IDataService dataService)
+    {
+        try
+        {
+            if (_backgroundWindow != null) return;
+            var window = new BackgroundOptionsWindow(dataService) { Owner = owner };
+            window.PreLayout();
+            _backgroundWindow = window;
+        }
+        catch
+        {
+            _backgroundWindow = null;
+        }
+    }
+
+    public void CloseBackgroundDialog()
+    {
+        try
+        {
+            _backgroundWindow?.CloseForReal();
+        }
+        catch { }
+        _backgroundWindow = null;
+    }
+
     public (bool Accepted, string? Background, bool ApplyToLive) ShowBackgroundDialog(Window owner, IDataService dataService, string previewText, string currentBg)
     {
-        var dlg = new BackgroundOptionsWindow(dataService, previewText, currentBg) { Owner = owner };
-        if (dlg.ShowDialog() == true && dlg.SelectedBackground != null)
+        if (_backgroundWindow == null || !ReferenceEquals(_backgroundWindow.Owner, owner))
+        {
+            CloseBackgroundDialog();
+            _backgroundWindow = new BackgroundOptionsWindow(dataService) { Owner = owner };
+        }
+
+        var dlg = _backgroundWindow;
+        dlg.Prepare(previewText, currentBg);
+        if (dlg.ShowModal(owner) && dlg.SelectedBackground != null)
         {
             var bg = !string.IsNullOrWhiteSpace(dlg.SelectedBackground.FilePath)
                 ? dlg.SelectedBackground.FilePath

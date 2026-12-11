@@ -27,11 +27,19 @@ public partial class BackgroundOptionsWindow : Window
         ".mpg", ".mpeg", ".webm", ".ts", ".mts", ".m2ts"
     };
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool EnableWindow(IntPtr hWnd, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] bool bEnable);
+
     private readonly IDataService _dataService;
     private readonly BackgroundWindowViewModel _vm;
+    private bool _allowClose;
 
     /// <summary>Returns true if user clicked OK and changed the selection/items.</summary>
     public bool Changed { get; private set; }
+
+    /// <summary>True when the user confirmed the dialog with OK.</summary>
+    public bool Accepted { get; private set; }
 
     /// <summary>The background chosen by the user when clicking OK.</summary>
     public BackgroundItem? SelectedBackground => _vm.SelectedBackground;
@@ -51,9 +59,10 @@ public partial class BackgroundOptionsWindow : Window
             ? "Lord You are beautiful,\nI raise my hands to You,\nNo one else can touch\nmy heart like You do."
             : previewText;
 
-        Loaded += (s, e) =>
+        // The window is reused between openings, so scroll to the selection every time it becomes visible.
+        IsVisibleChanged += (s, e) =>
         {
-            if (_vm.SelectedEntry != null)
+            if (IsVisible && _vm.SelectedEntry != null)
             {
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
@@ -64,6 +73,85 @@ public partial class BackgroundOptionsWindow : Window
         };
 
         PreviewKeyDown += OnWindowPreviewKeyDown;
+    }
+
+    /// <summary>
+    /// Resets the (reused) window for a new opening. The thumbnail grid is only rebuilt when the
+    /// background list actually changed, so reopening does not recreate the visual tree.
+    /// </summary>
+    public void Prepare(string previewText, string? currentBackground)
+    {
+        _vm.SyncWith(_dataService.GetBackgrounds(), currentBackground);
+        TxtPreviewContent.Text = string.IsNullOrWhiteSpace(previewText)
+            ? "Lord You are beautiful,\nI raise my hands to You,\nNo one else can touch\nmy heart like You do."
+            : previewText;
+        ChkPreviewLive.IsChecked = false;
+        Accepted = false;
+        Changed = false;
+    }
+
+    /// <summary>Builds the visual tree ahead of time (hidden) so the first opening is fast too.</summary>
+    public void PreLayout()
+    {
+        try
+        {
+            var size = new Size(Width, Height);
+            Measure(size);
+            Arrange(new Rect(size));
+            UpdateLayout();
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// Shows the window modally and returns true when the user pressed OK. The window is hidden, not closed,
+    /// so the same instance can be shown again instantly.
+    /// </summary>
+    public bool ShowModal(Window owner)
+    {
+        Accepted = false;
+        var ownerHandle = new System.Windows.Interop.WindowInteropHelper(owner).Handle;
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        void OnVisibleChanged(object? s, DependencyPropertyChangedEventArgs e)
+        {
+            if (!IsVisible) frame.Continue = false;
+        }
+
+        IsVisibleChanged += OnVisibleChanged;
+        try
+        {
+            if (ownerHandle != IntPtr.Zero) EnableWindow(ownerHandle, false);
+            Show();
+            Activate();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        }
+        finally
+        {
+            IsVisibleChanged -= OnVisibleChanged;
+            if (ownerHandle != IntPtr.Zero) EnableWindow(ownerHandle, true);
+            owner.Activate();
+        }
+        return Accepted;
+    }
+
+    /// <summary>Really closes the window (used when the application shuts down).</summary>
+    public void CloseForReal()
+    {
+        _allowClose = true;
+        Close();
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // Closing via the title bar only hides the window so it can be reused.
+        // When the owner is going away (application shutdown), let the window close normally.
+        if (!_allowClose && Owner != null && Owner.IsVisible)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+        base.OnClosing(e);
     }
 
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
@@ -124,23 +212,24 @@ public partial class BackgroundOptionsWindow : Window
         // Commit background changes back to data service (backgrounds.json)
         _dataService.SaveBackgrounds(_vm.BackgroundItems.Select(b => b.BackgroundItem));
 
-        try
+        // Orphan cleanup walks the thumbnail folder, so keep it off the UI thread.
+        var activeMedia = _dataService.GetMediaItems().Select(m => m.FilePath).ToList();
+        var activeBackgrounds = _vm.BackgroundItems.Select(b => b.FilePath).ToList();
+        _ = System.Threading.Tasks.Task.Run(() =>
         {
-            var activeMedia = _dataService.GetMediaItems().Select(m => m.FilePath);
-            var activeBackgrounds = _vm.BackgroundItems.Select(b => b.FilePath);
-            ThumbnailService.CleanupOrphanedThumbnails(activeMedia.Concat(activeBackgrounds));
-        }
-        catch { }
+            try { ThumbnailService.CleanupOrphanedThumbnails(activeMedia.Concat(activeBackgrounds)); }
+            catch { }
+        });
 
         Changed = true;
-        DialogResult = true;
-        Close();
+        Accepted = true;
+        Hide();
     }
 
     private void OnCancelClick(object sender, RoutedEventArgs e)
     {
-        DialogResult = false;
-        Close();
+        Accepted = false;
+        Hide();
     }
 
     public static BackgroundType DetectType(string path)
@@ -179,6 +268,37 @@ public class BackgroundWindowViewModel : ViewModelBase
             BackgroundItems.Add(new BackgroundEntry(b));
         }
 
+        SelectCurrent(currentBackground);
+    }
+
+    /// <summary>
+    /// Makes the entries match the data service. The grid is rebuilt only when the list differs
+    /// (same BackgroundItem instances in the same order means nothing changed).
+    /// </summary>
+    public void SyncWith(IEnumerable<BackgroundItem> existing, string? currentBackground)
+    {
+        var list = existing.ToList();
+        bool same = list.Count == BackgroundItems.Count;
+        for (int i = 0; same && i < list.Count; i++)
+        {
+            same = ReferenceEquals(list[i], BackgroundItems[i].BackgroundItem);
+        }
+
+        if (!same)
+        {
+            BackgroundItems.Clear();
+            foreach (var b in list)
+            {
+                BackgroundItems.Add(new BackgroundEntry(b));
+            }
+            OnPropertyChanged(nameof(HasItems));
+        }
+
+        SelectCurrent(currentBackground);
+    }
+
+    private void SelectCurrent(string? currentBackground)
+    {
         BackgroundEntry? match = null;
         if (!string.IsNullOrWhiteSpace(currentBackground))
         {

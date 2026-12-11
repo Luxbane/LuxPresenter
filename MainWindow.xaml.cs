@@ -143,6 +143,21 @@ public partial class MainWindow : Window
     {
         // Auto-trim initial startup allocations (JIT, XAML parser caches, font tables) after 2.5 seconds of idle
         Loaded += (s, e) => MemoryHelper.TrimMemoryAsync(2500);
+
+        // Build the Background Options window once while the app is idle, so the first opening is instant.
+        ContentRendered += (s, e) =>
+        {
+            var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.ApplicationIdle)
+            {
+                Interval = TimeSpan.FromSeconds(2)
+            };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                _dialogService.PrewarmBackgroundDialog(this, _dataService);
+            };
+            timer.Start();
+        };
         Loaded += async (s, e) =>
         {
             await System.Threading.Tasks.Task.Delay(3500);
@@ -815,6 +830,7 @@ public partial class MainWindow : Window
         catch { }
 
         _keyboardShortcuts?.Detach();
+        _dialogService.CloseBackgroundDialog();
         Application.Current.Shutdown();
 
     }

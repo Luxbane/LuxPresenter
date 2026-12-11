@@ -54,8 +54,8 @@ public class BackgroundEntry : ViewModelBase
         // BackgroundItem.HexColor defaults to "#001833" even for video/image items.
         if (!string.IsNullOrWhiteSpace(FilePath) && File.Exists(FilePath))
         {
-            // Fast path: if thumbnail already exists in memory or disk cache, load instantly (<0.5ms)
-            if (ThumbnailService.TryGetCachedBrush(FilePath, out var cachedBrush) && cachedBrush != null)
+            // Fast path: memory-only lookup. No disk access and no decoding on the UI thread.
+            if (ThumbnailService.TryGetMemoryCachedBrush(FilePath, out var cachedBrush) && cachedBrush != null)
             {
                 ThumbnailBrush = cachedBrush;
                 return;

@@ -224,11 +224,50 @@ public static class ThumbnailService
             {
                 if (!string.IsNullOrWhiteSpace(bg.FilePath) && File.Exists(bg.FilePath))
                 {
-                    GetThumbnail(bg.FilePath, 160);
+                    CacheBrush(bg.FilePath, GetThumbnail(bg.FilePath, 160));
+                    Thread.Sleep(10); // keep the prewarm gentle on dual-core CPUs
                 }
             }
             catch { }
         }
+    }
+
+    /// <summary>
+    /// Memory-only lookup. Never touches the disk and never decodes anything, so it is safe to call on the UI thread.
+    /// </summary>
+    public static bool TryGetMemoryCachedBrush(string path, out Brush? brush)
+    {
+        brush = null;
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        if (_brushCache.TryGetValue(path, out var cachedBrush))
+        {
+            brush = cachedBrush;
+            return true;
+        }
+
+        if (!_memoryCache.TryGetValue(path, out var image) &&
+            !_memoryCache.TryGetValue($"img_160_{path}", out image))
+        {
+            return false;
+        }
+
+        var b = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        if (b.CanFreeze) b.Freeze();
+        _brushCache[path] = b;
+        brush = b;
+        return true;
+    }
+
+    private static void CacheBrush(string path, ImageSource? thumbnail)
+    {
+        if (thumbnail == null || _brushCache.ContainsKey(path))
+            return;
+
+        var b = new ImageBrush(thumbnail) { Stretch = Stretch.UniformToFill };
+        if (b.CanFreeze) b.Freeze();
+        _brushCache[path] = b;
     }
 
     public static void PrewarmThumbnails(IEnumerable<string> paths)
@@ -240,7 +279,8 @@ public static class ThumbnailService
             {
                 if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
                 {
-                    GetThumbnail(path, 160);
+                    CacheBrush(path, GetThumbnail(path, 160));
+                    Thread.Sleep(10);
                 }
             }
             catch { }

@@ -93,11 +93,12 @@ public static class StartupCoordinator
         projectionService.Prewarm();
 
         // Asynchronously prewarm background thumbnails so BackgroundOptionsWindow opens with 0 latency
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
             try
             {
-                var backgrounds = dataService.GetBackgrounds();
+                await Task.Delay(3000); // wait until the main window is up and idle
+                var backgrounds = dataService.GetBackgrounds().ToList();
                 ThumbnailService.PrewarmThumbnails(backgrounds);
             }
             catch { }
@@ -153,11 +154,12 @@ public static class StartupCoordinator
         projectionService.Prewarm();
 
         // Asynchronously prewarm background thumbnails so BackgroundOptionsWindow opens with 0 latency
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
             try
             {
-                var backgrounds = dataService.GetBackgrounds();
+                await Task.Delay(3000); // wait until the main window is up and idle
+                var backgrounds = dataService.GetBackgrounds().ToList();
                 ThumbnailService.PrewarmThumbnails(backgrounds);
             }
             catch { }
