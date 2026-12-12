@@ -60,6 +60,11 @@ Pre-compiled binaries and standalone packages are available through the followin
 * **Portable Package (`LuxPresenter-Portable.zip`):** Standalone archive that runs out of the box without system-wide installation.
 * **Patch Update (`LuxPresenter-Patch.zip`):** Quick updater for existing installations without redownloading heavy runtimes.
 
+> [!NOTE]
+> **Windows SmartScreen Notice:** Because LuxPresenter is a free, open-source project without a paid commercial code-signing certificate, Windows may show *"Windows protected your PC"* on the first launch.
+> To run it: click **More info** → **Run anyway**.
+> All source code is publicly available under GPLv3 and can be inspected or built directly from source.
+
 ---
 
 ## Building from Source
