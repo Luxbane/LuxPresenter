@@ -2,18 +2,19 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
-[![Built With: Gemini 3.8 Flash](https://img.shields.io/badge/Built%20With-Gemini%203.8%20Flash-4E75F6.svg?logo=google&logoColor=white)](https://deepmind.google/technologies/gemini/)
-[![Built With: Gemini 4 Hydrogen](https://img.shields.io/badge/Built%20With-Gemini%204%20Hydrogen-8E75B2.svg?logo=google&logoColor=white)](https://deepmind.google/technologies/gemini/)
-[![Built With: GPT 5.6 Luna](https://img.shields.io/badge/Built%20With-GPT%205.6%20Luna-10A37F.svg?logo=openai&logoColor=white)](https://openai.com/)
+[![Built With: Gemini 4 Hydrogen](https://img.shields.io/badge/Built%20With-Gemini%204%20Hydrogen-4E75F6.svg?logo=google&logoColor=white)](https://deepmind.google/technologies/gemini/)
+[![Built With: Claude Sonnet 5.5](https://img.shields.io/badge/Built%20With-Claude%20Sonnet%205.5-D97757.svg?logo=anthropic&logoColor=white)](https://www.anthropic.com/claude)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](https://github.com/luxbane/LuxPresenter)
 [![itch.io](https://img.shields.io/badge/Download%20on-itch.io-FA5C5C.svg?logo=itchdotio&logoColor=white)](https://luxbane.itch.io/luxpresenter)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B.svg?logo=kofi&logoColor=white)](https://ko-fi.com/luxbane)
 
-A high-performance, modern church presentation and worship projection software built with C# and WPF on .NET 10, developed and crafted with **Gemini 3.8 Flash, Gemini 4 Hydrogen & GPT 5.6 Luna**.
+A high-performance, modern church presentation and worship projection software built with C# and WPF on .NET 10, developed and crafted with **Gemini 4 Hydrogen & Claude Sonnet 5.5**.
 
 Designed as an intuitive, fast, and open alternative for church media operators and worship teams.
 
 > 🎮⛪ **Fun Fact:** We officially got a free, full-featured open-source church worship presenter software one day before GTA 6! (Completed on November 18, 2026 — exactly one day before the anticipated November 19 release). *Yes, we got LuxPresenter before GTA VI!*
+
+![LuxPresenter Main Workspace](docs/screenshots/5.png)
 
 ---
 
@@ -28,6 +29,22 @@ Designed as an intuitive, fast, and open alternative for church media operators 
 * **Online Web Integration:** Built-in Microsoft Edge WebView2 incognito browser for real-time online streaming and lyrics search.
 * **Quick Overlays & Tickers:** One-click / shortcut toggles for Black screen (`Ctrl+B`), Clear text (`Ctrl+C`), Logo (`F8`), and Nursery/Alert ticker banners.
 * **Built-in Auto-Update Checker:** Automatic check for new versions on GitHub Releases with integrated release notes and direct download.
+
+---
+
+## Screenshots
+
+| Stage Display (Confidence Monitor) | PowerPoint & PDF Presentation Engine |
+| :---: | :---: |
+| ![Stage Display](docs/screenshots/4.png) | ![Presentation Engine](docs/screenshots/6.png) |
+
+| Song & Lyrics Editor | Background Options |
+| :---: | :---: |
+| ![Song Editor](docs/screenshots/2.png) | ![Background Options](docs/screenshots/3.png) |
+
+| Integrated Online Browser (AdBlock ON) |
+| :---: |
+| ![Online Browser](docs/screenshots/7.png) |
 
 ---
 
