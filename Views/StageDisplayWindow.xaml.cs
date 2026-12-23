@@ -205,6 +205,76 @@ public partial class StageDisplayWindow : Window
         {
             StageAlertBanner.Visibility = Visibility.Collapsed;
         }
+
+        // 6. Stage Countdown Timer
+        UpdateTimer(state);
+    }
+
+    public static string FormatTimer(TimeSpan remaining)
+    {
+        var display = remaining > TimeSpan.Zero
+            ? TimeSpan.FromSeconds(Math.Ceiling(remaining.TotalSeconds))
+            : TimeSpan.Zero;
+        return display.TotalHours >= 1
+            ? $"{(int)display.TotalHours:D2}:{display.Minutes:D2}:{display.Seconds:D2}"
+            : $"{display.Minutes:D2}:{display.Seconds:D2}";
+    }
+
+    public void UpdateTimer(ProjectionState state)
+    {
+        if (!state.IsStageTimerVisible)
+        {
+            StageTimerBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        StageTimerBadge.Visibility = Visibility.Visible;
+        TxtStageTimer.Text = FormatTimer(state.StageTimerRemaining);
+
+        if (state.StageTimerRemaining <= TimeSpan.Zero)
+        {
+            // Time's up: bold red alert
+            StageTimerBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xDC, 0x26, 0x26));
+            StageTimerBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF8, 0x71, 0x71));
+            TxtStageTimerIcon.Text = "⏰ ";
+            TxtStageTimerIcon.Foreground = System.Windows.Media.Brushes.White;
+            TxtStageTimer.Foreground = System.Windows.Media.Brushes.White;
+            TxtStageTimerStatus.Text = " TIME UP";
+            TxtStageTimerStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFE, 0xF0, 0x8A));
+            TxtStageTimerStatus.Visibility = Visibility.Visible;
+        }
+        else if (state.IsStageTimerPaused)
+        {
+            // Paused: amber
+            StageTimerBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x78, 0x35, 0x0F));
+            StageTimerBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B));
+            TxtStageTimerIcon.Text = "⏸ ";
+            TxtStageTimerIcon.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFC, 0xD3, 0x4D));
+            TxtStageTimer.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFE, 0xF3, 0xC7));
+            TxtStageTimerStatus.Text = " PAUSED";
+            TxtStageTimerStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFC, 0xD3, 0x4D));
+            TxtStageTimerStatus.Visibility = Visibility.Visible;
+        }
+        else if (state.StageTimerRemaining <= TimeSpan.FromSeconds(60))
+        {
+            // Last minute warning: orange
+            StageTimerBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x9A, 0x34, 0x12));
+            StageTimerBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFB, 0x92, 0x3C));
+            TxtStageTimerIcon.Text = "⏱ ";
+            TxtStageTimerIcon.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFD, 0xBA, 0x74));
+            TxtStageTimer.Foreground = System.Windows.Media.Brushes.White;
+            TxtStageTimerStatus.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            // Running normally: emerald green
+            StageTimerBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x06, 0x4E, 0x3B));
+            StageTimerBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x10, 0xB9, 0x81));
+            TxtStageTimerIcon.Text = "⏱ ";
+            TxtStageTimerIcon.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x6E, 0xE7, 0xB7));
+            TxtStageTimer.Foreground = System.Windows.Media.Brushes.White;
+            TxtStageTimerStatus.Visibility = Visibility.Collapsed;
+        }
     }
 
     public void SyncPositionWithScreen(ScreenInfo screen)

@@ -192,6 +192,30 @@
         <!-- Black Screen Overlay (When Black Button is Active) -->
         <Rectangle x:Name="BlackOverlay" Fill="Black" Visibility="Collapsed" Opacity="0" Panel.ZIndex="30"/>
 
+        <!-- Live Output Clock Overlay (Bottom-Right Corner, shifts above Alert Banner when active) -->
+        <Border x:Name="LiveClockOverlay"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,28,22"
+                Background="#AA000000"
+                BorderBrush="#55FFFFFF"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,6"
+                Visibility="Collapsed"
+                Panel.ZIndex="22">
+            <TextBlock x:Name="TxtLiveClock"
+                       Text="00:00"
+                       FontFamily="Consolas, Segoe UI, Arial"
+                       FontSize="34"
+                       FontWeight="Bold"
+                       Foreground="White">
+                <TextBlock.Effect>
+                    <DropShadowEffect Color="Black" BlurRadius="6" ShadowDepth="2" Direction="315" Opacity="0.9"/>
+                </TextBlock.Effect>
+            </TextBlock>
+        </Border>
+
         <!-- Bottom Message Alert Banner (Image 10) -->
         <Grid x:Name="AlertBanner" 
               VerticalAlignment="Bottom" 

@@ -288,16 +288,6 @@ public class MainViewModel : ViewModelBase
 
         {
 
-            if (!IsLiveOutputActive)
-
-            {
-
-                IsLiveOutputActive = true;
-
-            }
-
-
-
             // Automatically stop/pause Preview playback so Preview and Live audio never clash
 
             if (PreviewVM.IsPlaying)
@@ -340,7 +330,10 @@ public class MainViewModel : ViewModelBase
 
                 _projectionService.SetLiveMedia(media.FilePath, playImmediately: true);
 
-                _projectionService.ShowProjectionWindow();
+                if (IsLiveOutputActive)
+                {
+                    _projectionService.ShowProjectionWindow();
+                }
 
                 StatusText = $"Live Media: {LiveVM.ItemTitle}";
 
@@ -364,7 +357,10 @@ public class MainViewModel : ViewModelBase
 
                 _projectionService.SetLivePresentation(PreviewVM.CurrentPresentationDoc, PreviewVM.CurrentPresentationSlide.Index - 1);
 
-                _projectionService.ShowProjectionWindow();
+                if (IsLiveOutputActive)
+                {
+                    _projectionService.ShowProjectionWindow();
+                }
 
                 PresentationVM.MarkLiveSlide(PreviewVM.CurrentPresentationSlide.Index);
 
@@ -428,7 +424,10 @@ public class MainViewModel : ViewModelBase
 
             _projectionService.SetLiveSlide(LiveVM.CurrentSlide, LiveVM.Background, LiveVM.NextSlide, LiveVM.ItemTitle);
 
-            _projectionService.ShowProjectionWindow();
+            if (IsLiveOutputActive)
+            {
+                _projectionService.ShowProjectionWindow();
+            }
 
         });
 

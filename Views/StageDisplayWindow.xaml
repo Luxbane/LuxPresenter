@@ -31,10 +31,27 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Digital Clock -->
+                <!-- Digital Clock & Countdown Timer -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="🕒 " FontSize="18" VerticalAlignment="Center"/>
                     <TextBlock x:Name="TxtClock" Text="12:00:00 PM" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center"/>
+
+                    <!-- Countdown Timer Badge (hidden when stopped) -->
+                    <Border x:Name="StageTimerBadge"
+                            Background="#064E3B"
+                            BorderBrush="#10B981"
+                            BorderThickness="1.5"
+                            CornerRadius="6"
+                            Padding="10,2"
+                            Margin="14,0,0,0"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtStageTimerIcon" Text="⏱ " FontSize="15" VerticalAlignment="Center" Foreground="#6EE7B7"/>
+                            <TextBlock x:Name="TxtStageTimer" Text="00:00" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" FontFamily="Consolas, Segoe UI"/>
+                            <TextBlock x:Name="TxtStageTimerStatus" Text=" PAUSED" FontSize="10" FontWeight="Bold" Foreground="#FCD34D" VerticalAlignment="Center" Margin="4,1,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- Active Item Title -->

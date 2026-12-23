@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using LuxPresenter.Models;
 using LuxPresenter.Views;
 
@@ -9,8 +10,11 @@ public class ProjectionService : IProjectionService, IDisposable
     private ProjectionWindow? _window;
     private StageDisplayWindow? _stageWindow;
     private StageWebServer? _stageWebServer;
+    private readonly DispatcherTimer _stageTimer;
+    private DateTime _stageTimerEndUtc;
     public ProjectionState State { get; } = new();
     public event Action<ProjectionState>? StateChanged;
+    public event Action<ProjectionState>? StageTimerChanged;
     public event Action<TimeSpan, TimeSpan>? VideoProgressChanged;
 
     public bool IsProjectorConnected => DisplayHelper.GetScreens().Count > 1;
@@ -19,6 +23,11 @@ public class ProjectionService : IProjectionService, IDisposable
     public ProjectionService()
     {
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        _stageTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(250)
+        };
+        _stageTimer.Tick += OnStageTimerTick;
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -54,6 +63,7 @@ public class ProjectionService : IProjectionService, IDisposable
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         try
         {
+            _stageTimer.Stop();
             _stageWebServer?.Dispose();
             _stageWebServer = null;
             _stageWindow?.Close();
@@ -178,6 +188,12 @@ public class ProjectionService : IProjectionService, IDisposable
         NotifyStateChanged();
     }
 
+    public void ToggleLiveClock(bool? forceState = null)
+    {
+        State.ShowLiveClock = forceState ?? !State.ShowLiveClock;
+        NotifyStateChanged();
+    }
+
     public void SetBackground(string background)
     {
         State.ActiveBackground = background;
@@ -243,6 +259,7 @@ public class ProjectionService : IProjectionService, IDisposable
 
         State.IsStageDisplayEnabled = settings.EnableStageDisplay;
         State.StageMonitorIndex = settings.StageDisplayMonitorIndex;
+        State.ShowLiveClock = settings.ShowLiveClock;
 
         // Stage Web Server management
         if (settings.EnableStageWebServer)
@@ -423,6 +440,92 @@ public class ProjectionService : IProjectionService, IDisposable
     {
         State.StageMessage = string.Empty;
         NotifyStateChanged();
+    }
+
+    // Stage Display Countdown Timer
+    public void StartStageTimer(TimeSpan duration)
+    {
+        if (duration <= TimeSpan.Zero) return;
+
+        State.StageTimerDuration = duration;
+        State.StageTimerRemaining = duration;
+        State.IsStageTimerVisible = true;
+        State.IsStageTimerRunning = true;
+        State.IsStageTimerPaused = false;
+        _stageTimerEndUtc = DateTime.UtcNow + duration;
+        _stageTimer.Start();
+        NotifyStageTimerChanged();
+    }
+
+    public void PauseStageTimer()
+    {
+        if (!State.IsStageTimerVisible || !State.IsStageTimerRunning || State.IsStageTimerPaused) return;
+
+        var remaining = _stageTimerEndUtc - DateTime.UtcNow;
+        State.StageTimerRemaining = remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+        State.IsStageTimerPaused = true;
+        _stageTimer.Stop();
+        NotifyStageTimerChanged();
+    }
+
+    public void ResumeStageTimer()
+    {
+        if (!State.IsStageTimerVisible || !State.IsStageTimerPaused) return;
+
+        if (State.StageTimerRemaining <= TimeSpan.Zero)
+        {
+            State.IsStageTimerPaused = false;
+            State.IsStageTimerRunning = false;
+            NotifyStageTimerChanged();
+            return;
+        }
+
+        State.IsStageTimerPaused = false;
+        State.IsStageTimerRunning = true;
+        _stageTimerEndUtc = DateTime.UtcNow + State.StageTimerRemaining;
+        _stageTimer.Start();
+        NotifyStageTimerChanged();
+    }
+
+    public void StopStageTimer()
+    {
+        _stageTimer.Stop();
+        State.IsStageTimerVisible = false;
+        State.IsStageTimerRunning = false;
+        State.IsStageTimerPaused = false;
+        State.StageTimerRemaining = TimeSpan.Zero;
+        NotifyStageTimerChanged();
+    }
+
+    private void OnStageTimerTick(object? sender, EventArgs e)
+    {
+        if (!State.IsStageTimerRunning || State.IsStageTimerPaused) return;
+
+        var remaining = _stageTimerEndUtc - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            State.StageTimerRemaining = TimeSpan.Zero;
+            State.IsStageTimerRunning = false;
+            State.IsStageTimerPaused = false;
+            _stageTimer.Stop();
+            NotifyStageTimerChanged();
+            return;
+        }
+
+        // Update only when displayed second changes to keep UI work minimal
+        int prevSec = (int)Math.Ceiling(State.StageTimerRemaining.TotalSeconds);
+        int newSec = (int)Math.Ceiling(remaining.TotalSeconds);
+        State.StageTimerRemaining = remaining;
+        if (newSec != prevSec)
+        {
+            NotifyStageTimerChanged();
+        }
+    }
+
+    private void NotifyStageTimerChanged()
+    {
+        _stageWindow?.UpdateTimer(State);
+        StageTimerChanged?.Invoke(State);
     }
 
     // Stage Web Server (Wi-Fi / Port 8080)

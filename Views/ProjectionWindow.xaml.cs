@@ -34,6 +34,7 @@ public partial class ProjectionWindow : Window
     private bool _isLooping = true;
     private bool _isAlertAnimating = false;
     private bool _isFirstRender = true;
+    private System.Windows.Threading.DispatcherTimer? _liveClockTimer;
 
     // Dual-Deck WPF MediaElement state (Smooth 60fps Blend Transition matching libmpv)
     private int _activeMediaElementDeck = 0;
@@ -214,6 +215,7 @@ public partial class ProjectionWindow : Window
         AlertService.Instance.AlertStateChanged -= OnAlertStateChanged;
         _mediaElementCrossfadeTimer?.Stop();
         _mediaElementProgressTimer?.Stop();
+        _liveClockTimer?.Stop();
         try
         {
             _bgVideoWindow?.Close();
@@ -235,16 +237,59 @@ public partial class ProjectionWindow : Window
             AlertTextBlock.BeginAnimation(Canvas.LeftProperty, null);
             AlertBanner.Visibility = Visibility.Collapsed;
             _isAlertAnimating = false;
+            UpdateLiveClockPosition();
             return;
         }
 
         AlertBanner.Visibility = Visibility.Visible;
         AlertTextBlock.Text = alert.CurrentActiveMessage.Text;
+        UpdateLiveClockPosition();
 
         if (!_isAlertAnimating)
         {
             StartAlertAnimation();
         }
+    }
+
+    private void UpdateLiveClockPosition()
+    {
+        bool alertVisible = AlertBanner.Visibility == Visibility.Visible;
+        // AlertBanner is 76px tall at the bottom; lift clock cleanly above it when active
+        LiveClockOverlay.Margin = alertVisible
+            ? new Thickness(0, 0, 28, 92)
+            : new Thickness(0, 0, 28, 22);
+    }
+
+    private void UpdateLiveClock(ProjectionState state)
+    {
+        if (!state.ShowLiveClock)
+        {
+            _liveClockTimer?.Stop();
+            LiveClockOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (_liveClockTimer == null)
+        {
+            _liveClockTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            _liveClockTimer.Tick += (s, e) => RefreshLiveClockText();
+        }
+
+        RefreshLiveClockText();
+        UpdateLiveClockPosition();
+        LiveClockOverlay.Visibility = Visibility.Visible;
+        if (!_liveClockTimer.IsEnabled)
+        {
+            _liveClockTimer.Start();
+        }
+    }
+
+    private void RefreshLiveClockText()
+    {
+        TxtLiveClock.Text = DateTime.Now.ToString("t");
     }
 
     private void StartAlertAnimation()
@@ -397,12 +442,19 @@ public partial class ProjectionWindow : Window
             _bgVideoWindow?.Hide();
             Hide();
             _currentActiveBg = null;
+            _isFirstRender = true;
             return;
         }
 
+        // When resuming from hidden Live output, snap immediately to the latest live state (no fade from stale frame)
+        bool isResumingFromHidden = !IsVisible || _isFirstRender;
+
+        // Live Output Clock (follows system time; hidden under Black/Logo overlays via ZIndex)
+        UpdateLiveClock(state);
+
         // 1. Black overlay
         bool shouldBlack = state.IsBlack;
-        SetBlackOverlay(shouldBlack, state.ScreenTransition, duration);
+        SetBlackOverlay(shouldBlack, isResumingFromHidden ? "Cut" : state.ScreenTransition, isResumingFromHidden ? 0 : duration);
 
         if (shouldBlack)
         {
@@ -442,11 +494,12 @@ public partial class ProjectionWindow : Window
         }
 
         bool isHiddenByOverlay = shouldBlack || state.IsLogo;
-        int effectiveDuration = isHiddenByOverlay ? 0 : duration;
-        string effectiveScreenTransition = isHiddenByOverlay ? "Cut" : state.ScreenTransition;
-        string effectiveSongTransition = isHiddenByOverlay ? "Cut" : state.SongTransition;
-        string effectiveSlideTransition = isHiddenByOverlay ? "Cut" : state.SlideTransition;
-        string effectiveMediaTransition = isHiddenByOverlay ? "Cut" : state.MediaTransition;
+        bool forceInstant = isHiddenByOverlay || isResumingFromHidden;
+        int effectiveDuration = forceInstant ? 0 : duration;
+        string effectiveScreenTransition = forceInstant ? "Cut" : state.ScreenTransition;
+        string effectiveSongTransition = forceInstant ? "Cut" : state.SongTransition;
+        string effectiveSlideTransition = forceInstant ? "Cut" : state.SlideTransition;
+        string effectiveMediaTransition = forceInstant ? "Cut" : state.MediaTransition;
 
         // Standalone Video Mode (Media Tab Video with Smooth Fade Transition)
         if (state.IsVideoMode && !string.IsNullOrEmpty(state.MediaFilePath) && File.Exists(state.MediaFilePath))
@@ -541,7 +594,7 @@ public partial class ProjectionWindow : Window
         }
 
         // 2. Logo overlay
-        SetLogoOverlay(state.IsLogo, state.ScreenTransition, duration);
+        SetLogoOverlay(state.IsLogo, isResumingFromHidden ? "Cut" : state.ScreenTransition, isResumingFromHidden ? 0 : duration);
 
         // Presentation Document Mode
         if (state.IsPresentationDocMode && _activeLiveDoc != null)

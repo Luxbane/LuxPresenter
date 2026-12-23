@@ -10,6 +10,7 @@ public class ProjectionState
     public bool IsBlack { get; set; } = false;
     public bool IsClear { get; set; } = false;
     public bool IsLogo { get; set; } = false;
+    public bool ShowLiveClock { get; set; } = false;
     public string LogoPath { get; set; } = string.Empty;
     public bool IsVideoMode { get; set; } = false;
     public string? MediaFilePath { get; set; }
@@ -49,6 +50,13 @@ public class ProjectionState
     public string StageMessage { get; set; } = string.Empty;
     public bool IsStageDisplayEnabled { get; set; } = false;
     public int StageMonitorIndex { get; set; } = -1; // -1 = Windowed Preview
+
+    // Stage Display Countdown Timer
+    public bool IsStageTimerVisible { get; set; } = false;
+    public bool IsStageTimerRunning { get; set; } = false;
+    public bool IsStageTimerPaused { get; set; } = false;
+    public TimeSpan StageTimerDuration { get; set; } = TimeSpan.Zero;
+    public TimeSpan StageTimerRemaining { get; set; } = TimeSpan.Zero;
 }
 
 public interface IProjectionService
@@ -70,6 +78,7 @@ public interface IProjectionService
     void ToggleBlack();
     void ToggleClear();
     void ToggleLogo();
+    void ToggleLiveClock(bool? forceState = null);
     void SetBackground(string background);
 
     void Prewarm();
@@ -85,6 +94,13 @@ public interface IProjectionService
     bool IsStageDisplayVisible { get; }
     void SetStageMessage(string message);
     void ClearStageMessage();
+
+    // Stage Display Countdown Timer
+    event Action<ProjectionState>? StageTimerChanged;
+    void StartStageTimer(TimeSpan duration);
+    void PauseStageTimer();
+    void ResumeStageTimer();
+    void StopStageTimer();
 
     // Stage Web Server (Wi-Fi / Port 8080)
     bool IsStageWebServerRunning { get; }

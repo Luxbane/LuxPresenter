@@ -753,6 +753,22 @@ public partial class MainWindow : Window
         {
             MenuViewWebStageServerToggle.IsChecked = isRunning;
         }
+        if (MenuLiveClockToggle != null)
+        {
+            MenuLiveClockToggle.IsChecked = _projectionService.State.ShowLiveClock;
+        }
+    }
+
+    private void OnToggleLiveClockClick(object sender, RoutedEventArgs e)
+    {
+        _projectionService.ToggleLiveClock();
+        var settings = _dataService.GetSettings();
+        settings.ShowLiveClock = _projectionService.State.ShowLiveClock;
+        _dataService.SaveSettings(settings);
+        if (MenuLiveClockToggle != null)
+        {
+            MenuLiveClockToggle.IsChecked = settings.ShowLiveClock;
+        }
     }
 
     private void OnToggleWebStageServerClick(object sender, RoutedEventArgs e)
@@ -789,6 +805,11 @@ public partial class MainWindow : Window
                 _projectionService.SetStageMessage(message);
             }
         }
+    }
+
+    private void OnStageTimerClick(object sender, RoutedEventArgs e)
+    {
+        _dialogService.ShowStageTimerWindow(this, _projectionService);
     }
 
     private void OnMenuAboutClick(object sender, RoutedEventArgs e)

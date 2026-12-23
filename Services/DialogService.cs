@@ -250,6 +250,26 @@ public class DialogService
         return (confirmed, resultMsg, clear);
     }
 
+    // 4b. Stage Display Countdown Timer Window (modeless, reusable)
+    private StageTimerWindow? _stageTimerWindow;
+
+    public void ShowStageTimerWindow(Window owner, IProjectionService projectionService)
+    {
+        if (_stageTimerWindow != null && _stageTimerWindow.IsLoaded)
+        {
+            if (_stageTimerWindow.WindowState == WindowState.Minimized)
+            {
+                _stageTimerWindow.WindowState = WindowState.Normal;
+            }
+            _stageTimerWindow.Activate();
+            return;
+        }
+
+        _stageTimerWindow = new StageTimerWindow(projectionService) { Owner = owner };
+        _stageTimerWindow.Closed += (s, e) => _stageTimerWindow = null;
+        _stageTimerWindow.Show();
+    }
+
     // 5. Message Boxes
     public void ShowInformation(Window? owner, string message, string title = "LuxPresenter")
     {

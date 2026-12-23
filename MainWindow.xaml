@@ -243,6 +243,8 @@
 
                 <MenuItem Header="Live Output" Command="{Binding LiveToggleCommand}"/>
 
+                <MenuItem x:Name="MenuLiveClockToggle" Header="Show Clock on Live Output" IsCheckable="True" Click="OnToggleLiveClockClick"/>
+
                 <MenuItem Header="Stage Display Output" Click="OnToggleStageDisplayClick"/>
 
                 <MenuItem x:Name="MenuWebStageServerToggle" Header="🌐 Web Stage Display (Wi-Fi)" IsCheckable="True" Click="OnToggleWebStageServerClick"/>
@@ -250,6 +252,8 @@
                 <Separator/>
 
                 <MenuItem Header="Send Message to Stage..." Click="OnSendStageMessageClick"/>
+
+                <MenuItem Header="Stage Timer..." Click="OnStageTimerClick"/>
 
             </MenuItem>
 

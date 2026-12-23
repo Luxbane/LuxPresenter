@@ -148,6 +148,17 @@ public class StageWebServer : IDisposable
 
     private string GetStatusJson()
     {
+        var displayRemaining = _state.StageTimerRemaining > TimeSpan.Zero
+            ? TimeSpan.FromSeconds(Math.Ceiling(_state.StageTimerRemaining.TotalSeconds))
+            : TimeSpan.Zero;
+        string timerText = displayRemaining.TotalHours >= 1
+            ? $"{(int)displayRemaining.TotalHours:D2}:{displayRemaining.Minutes:D2}:{displayRemaining.Seconds:D2}"
+            : $"{displayRemaining.Minutes:D2}:{displayRemaining.Seconds:D2}";
+        string timerStatus = !_state.IsStageTimerVisible ? "stopped" :
+                             _state.StageTimerRemaining <= TimeSpan.Zero ? "expired" :
+                             _state.IsStageTimerPaused ? "paused" :
+                             _state.StageTimerRemaining <= TimeSpan.FromSeconds(60) ? "warning" : "running";
+
         var status = new
         {
             time = DateTime.Now.ToString("hh:mm:ss tt"),
@@ -161,7 +172,10 @@ public class StageWebServer : IDisposable
             isBlack = _state.IsBlack,
             isClear = _state.IsClear,
             isLive = _state.IsLive,
-            stageMessage = _state.StageMessage
+            stageMessage = _state.StageMessage,
+            stageTimerVisible = _state.IsStageTimerVisible,
+            stageTimerText = timerText,
+            stageTimerStatus = timerStatus
         };
 
         return JsonSerializer.Serialize(status);
@@ -199,6 +213,34 @@ public class StageWebServer : IDisposable
     font-weight: 800;
     color: #38BDF8;
     letter-spacing: 1px;
+  }
+  .time-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .timer-badge {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #FFFFFF;
+    background: #064E3B;
+    border: 1.5px solid #10B981;
+  }
+  .timer-badge.paused { background: #78350F; border-color: #F59E0B; color: #FEF3C7; }
+  .timer-badge.warning { background: #9A3412; border-color: #FB923C; }
+  .timer-badge.expired { background: #DC2626; border-color: #F87171; }
+  .timer-status {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #FCD34D;
+    letter-spacing: 0.5px;
   }
   .title-bar {
     font-size: 1.1rem;
@@ -289,7 +331,14 @@ public class StageWebServer : IDisposable
 </head>
 <body>
   <header>
-    <div class=""clock"" id=""clock"">--:--:--</div>
+    <div class=""time-group"">
+      <div class=""clock"" id=""clock"">--:--:--</div>
+      <div class=""timer-badge"" id=""timerBadge"">
+        <span id=""timerIcon"">⏱</span>
+        <span id=""timerText"">00:00</span>
+        <span class=""timer-status"" id=""timerStatus""></span>
+      </div>
+    </div>
     <div class=""title-bar"">
       <span id=""songTitle"">LuxPresenter</span>
       <span class=""badge"" id=""sectionBadge"">LIVE</span>
@@ -346,6 +395,35 @@ public class StageWebServer : IDisposable
           alertBanner.style.display = 'block';
         } else {
           alertBanner.style.display = 'none';
+        }
+
+        const timerBadge = document.getElementById('timerBadge');
+        if (data.stageTimerVisible) {
+          timerBadge.style.display = 'inline-flex';
+          document.getElementById('timerText').textContent = data.stageTimerText || '00:00';
+          timerBadge.className = 'timer-badge';
+          const timerIcon = document.getElementById('timerIcon');
+          const timerStatus = document.getElementById('timerStatus');
+          if (data.stageTimerStatus === 'expired') {
+            timerBadge.classList.add('expired');
+            timerIcon.textContent = '⏰';
+            timerStatus.textContent = 'TIME UP';
+            timerStatus.style.display = 'inline';
+          } else if (data.stageTimerStatus === 'paused') {
+            timerBadge.classList.add('paused');
+            timerIcon.textContent = '⏸';
+            timerStatus.textContent = 'PAUSED';
+            timerStatus.style.display = 'inline';
+          } else if (data.stageTimerStatus === 'warning') {
+            timerBadge.classList.add('warning');
+            timerIcon.textContent = '⏱';
+            timerStatus.style.display = 'none';
+          } else {
+            timerIcon.textContent = '⏱';
+            timerStatus.style.display = 'none';
+          }
+        } else {
+          timerBadge.style.display = 'none';
         }
       } catch (e) {}
     }
