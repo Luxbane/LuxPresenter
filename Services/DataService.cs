@@ -259,23 +259,12 @@ public class DataService : IDataService
         {
             try
             {
-                var json = File.ReadAllText(_songsFile);
-                _songs = JsonSerializer.Deserialize<List<Song>>(json) ?? new();
-                bool updated = false;
-                foreach (var song in _songs)
-                {
-                    if (song.FontSize <= 0 || song.FontSize == 10)
-                    {
-                        song.FontSize = 13;
-                        updated = true;
-                    }
-                }
-                if (updated)
-                {
-                    SaveSongsToFile();
-                }
+                _songs = ReadSongs(_songsFile);
             }
-            catch { _songs = new(); }
+            catch (Exception ex)
+            {
+                SongDatabaseError = $"Could not read {_songsFile}. Restore the database or select another folder before editing songs. {ex.Message}";
+            }
         }
         else
         {
@@ -294,7 +283,7 @@ public class DataService : IDataService
                         goto LoadMediaSection;
                     }
                 }
-                catch { }
+                catch (Exception ex) { throw new InvalidDataException($"Could not migrate {legacySongs}.", ex); }
             }
 
             // 3. Clean fresh start: songs list starts empty so user can use their own database
@@ -448,6 +437,7 @@ public class DataService : IDataService
 
     public void SaveSong(Song song)
     {
+        EnsureSongsWritable();
         var existing = _songs.FirstOrDefault(s => s.Id == song.Id);
         if (existing != null)
         {
@@ -463,12 +453,14 @@ public class DataService : IDataService
 
     public void DeleteSong(string songId)
     {
+        EnsureSongsWritable();
         _songs.RemoveAll(s => s.Id == songId);
         SaveSongsToFile();
     }
 
     public void AddSongs(IEnumerable<Song> songs, bool replaceAll = false)
     {
+        EnsureSongsWritable();
         if (replaceAll)
         {
             _songs.Clear();
@@ -493,6 +485,7 @@ public class DataService : IDataService
 
     public void ApplyGlobalFontToAllSongs(string fontFamily, int fontSize, bool isBold)
     {
+        EnsureSongsWritable();
         foreach (var song in _songs)
         {
             if (fontSize > 0) song.FontSize = fontSize;
@@ -509,25 +502,16 @@ public class DataService : IDataService
 
     public void SwitchSongsDirectory(string newDirectory)
     {
+        Directory.CreateDirectory(newDirectory);
+        string path = Path.Combine(newDirectory, "songs.json");
+        var songs = File.Exists(path) ? ReadSongs(path) : new List<Song>();
+        if (!File.Exists(path)) WriteSongs(path, songs);
         AppPaths.SetSongsDirectory(newDirectory);
-        _songsFile = Path.Combine(AppPaths.SongsDirectory, "songs.json");
+        _songsFile = path;
+        _songs = songs;
+        SongDatabaseError = null;
         _settings.CustomSongDatabaseDirectory = newDirectory;
         SaveSettingsToFile();
-
-        if (File.Exists(_songsFile))
-        {
-            try
-            {
-                var json = File.ReadAllText(_songsFile);
-                _songs = JsonSerializer.Deserialize<List<Song>>(json) ?? new();
-            }
-            catch { _songs = new(); }
-        }
-        else
-        {
-            _songs = new List<Song>();
-            SaveSongsToFile();
-        }
     }
 
     public int ResolveBookId(string bookNameOrAbbr)
@@ -770,10 +754,41 @@ public class DataService : IDataService
         return JsonSerializer.Deserialize<List<ScheduleItem>>(json) ?? new();
     }
 
+    public string? SongDatabaseError { get; private set; }
+
+    private void EnsureSongsWritable()
+    {
+        if (SongDatabaseError != null) throw new InvalidOperationException(SongDatabaseError);
+    }
+
+    private static List<Song> ReadSongs(string path)
+    {
+        var songs = JsonSerializer.Deserialize<List<Song>>(File.ReadAllText(path));
+        if (songs == null || songs.Any(song => song == null))
+            throw new InvalidDataException($"Invalid song collection in {path}.");
+        foreach (var song in songs.Where(song => song.FontSize <= 0)) song.FontSize = 13;
+        return songs;
+    }
+
     private void SaveSongsToFile()
     {
-        var json = JsonSerializer.Serialize(_songs, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(_songsFile, json);
+        EnsureSongsWritable();
+        WriteSongs(_songsFile, _songs);
+    }
+
+    private static void WriteSongs(string path, List<Song> songs)
+    {
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(songs, new JsonSerializerOptions { WriteIndented = true }));
+            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            else File.Move(temp, path);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
     }
 
     private void SaveMediaToFile()

@@ -80,6 +80,40 @@ public static class DisplayHelper
         public string szDevice;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPlacement
+    {
+        public int Length, Flags, ShowCommand;
+        public System.Drawing.Point MinPosition, MaxPosition;
+        public RECT NormalPosition;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowPlacement(IntPtr hwnd, ref WindowPlacement placement);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPlacement(IntPtr hwnd, ref WindowPlacement placement);
+
+    public static Models.OperatorWindowBounds? GetOperatorBounds(Window window)
+    {
+        var placement = new WindowPlacement { Length = Marshal.SizeOf<WindowPlacement>() };
+        if (!GetWindowPlacement(new WindowInteropHelper(window).Handle, ref placement)) return null;
+        var rect = placement.NormalPosition;
+        return new(rect.Left, rect.Top, rect.Right, rect.Bottom);
+    }
+
+    public static void RestoreOperatorBounds(Window window, Models.OperatorWindowBounds bounds)
+    {
+        if (!bounds.IsValid) return;
+        var placement = new WindowPlacement
+        {
+            Length = Marshal.SizeOf<WindowPlacement>(),
+            ShowCommand = 1, // SW_SHOWNORMAL, including after a maximized or minimized session
+            NormalPosition = new RECT { Left = bounds.Left, Top = bounds.Top, Right = bounds.Right, Bottom = bounds.Bottom }
+        };
+        SetWindowPlacement(new WindowInteropHelper(window).Handle, ref placement);
+    }
+
     private const uint MONITORINFOF_PRIMARY = 1;
 
     public static List<ScreenInfo> GetScreens()

@@ -53,6 +53,8 @@ public static class StartupCoordinator
         await Task.Yield();
 
         var dataService = new DataService();
+        if (dataService.SongDatabaseError is string error)
+            System.Windows.MessageBox.Show(error, "Song Database");
         AppSettings settings;
         try
         {
@@ -121,6 +123,8 @@ public static class StartupCoordinator
     {
         reportProgress?.Invoke(10, "Loading application settings...");
         var dataService = new DataService();
+        if (dataService.SongDatabaseError is string error)
+            System.Windows.MessageBox.Show(error, "Song Database");
         AppSettings settings;
         try
         {

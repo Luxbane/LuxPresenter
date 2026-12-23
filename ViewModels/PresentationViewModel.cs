@@ -28,12 +28,14 @@ public class PresentationViewModel : ViewModelBase
     public event Action<PresentationSlide, PresentationDocument>? SlideStagedForPreview;
     public event Action<PresentationSlide, PresentationDocument>? SlideDoubleClickedForLive;
 
+    private long _loadVersion;
+
     public PresentationDocItem? SelectedDoc
     {
         get => _selectedDoc;
         set
         {
-            if (SetProperty(ref _selectedDoc, value) && value != null)
+            if (SetProperty(ref _selectedDoc, value))
             {
                 _ = LoadDocumentSlidesAsync(value);
             }
@@ -223,14 +225,20 @@ public class PresentationViewModel : ViewModelBase
         }
     }
 
-    public async Task LoadDocumentSlidesAsync(PresentationDocItem docItem)
+    public async Task LoadDocumentSlidesAsync(PresentationDocItem? docItem)
     {
+        long version = ++_loadVersion;
         try
         {
-            IsLoading = true;
+            SelectedSlideIndex = -1;
+            SelectedSlide = null;
+            LoadedDoc = null;
             Slides.Clear();
+            if (docItem == null) return;
+            IsLoading = true;
 
             var doc = await Task.Run(() => PresentationEngineService.LoadDocument(docItem.FilePath));
+            if (version != _loadVersion) return;
             LoadedDoc = doc;
 
             foreach (var s in doc.Slides)
@@ -246,11 +254,12 @@ public class PresentationViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            if (version != _loadVersion) return;
             MessageBox.Show($"Failed to load slides: {ex.Message}", "Error Loading Slides", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
-            IsLoading = false;
+            if (version == _loadVersion) IsLoading = false;
         }
     }
 

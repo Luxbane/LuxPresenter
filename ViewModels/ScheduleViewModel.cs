@@ -218,18 +218,18 @@ public class ScheduleViewModel : ViewModelBase
 
     public void LoadFromFile(string filePath)
     {
-        if (!File.Exists(filePath)) return;
-
         string json = File.ReadAllText(filePath);
         var fileData = JsonSerializer.Deserialize<ScheduleFileData>(json);
-        if (fileData == null) return;
+        if (fileData?.Items == null) throw new InvalidDataException("Missing schedule items.");
+        var loadedItems = new List<ScheduleItem>();
 
         _isBatchUpdating = true;
         try
         {
-            Items.Clear();
             foreach (var itemData in fileData.Items)
             {
+                if (itemData?.Presentation?.Slides == null || itemData.Presentation.Slides.Any(slide => slide == null))
+                    throw new InvalidDataException("A schedule item is missing its presentation or slides.");
                 var presentation = new PresentationItem
                 {
                     Id = itemData.Presentation.Id,
@@ -270,9 +270,11 @@ public class ScheduleViewModel : ViewModelBase
                     Presentation = presentation
                 };
 
-                Items.Add(scheduleItem);
+                loadedItems.Add(scheduleItem);
             }
 
+            Items.Clear();
+            foreach (var item in loadedItems) Items.Add(item);
             if (Items.Count > 0)
             {
                 UserSelectItem(Items[0]);

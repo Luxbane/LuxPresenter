@@ -43,7 +43,7 @@ public static class Program
 
         if (Application.Current == null)
         {
-            new Application();
+            new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         }
 
         RunCoreTests();
@@ -213,6 +213,20 @@ public static class Program
         {
             Log($"QINFO  : WindowTests::enumeratesMonitors()   \"{s.DisplayName}\" Left: {s.PhysicalLeft} Width: {s.PhysicalWidth} Height: {s.PhysicalHeight}");
         }
+        var first = new Window { Left = 65, Top = 80, Width = 820, Height = 520, ShowActivated = false };
+        first.Show();
+        var saved = DisplayHelper.GetOperatorBounds(first);
+        first.WindowState = WindowState.Maximized;
+        Assert(saved is { IsValid: true } && DisplayHelper.GetOperatorBounds(first) == saved, "WindowTests::rememberNormalBounds");
+        first.Close();
+
+        var restoredWindow = new Window { WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        restoredWindow.Show();
+        DisplayHelper.RestoreOperatorBounds(restoredWindow, saved!);
+        Assert(restoredWindow.WindowState == WindowState.Normal && DisplayHelper.GetOperatorBounds(restoredWindow) == saved,
+            "WindowTests::restoreSizeAndPosition", $"Expected {saved}, got {DisplayHelper.GetOperatorBounds(restoredWindow)}");
+        restoredWindow.Close();
+
         Assert(screens.Count >= 1, "WindowTests::enumeratesMonitors", "Expected at least 1 monitor");
 
         // 3. Secondary Placement Is Topmost Non-Activating
@@ -360,6 +374,46 @@ public static class Program
         string json = System.Text.Json.JsonSerializer.Serialize(schedule);
         var restored = System.Text.Json.JsonSerializer.Deserialize<ScheduleFileData>(json);
         Assert(restored != null && restored.Items.Count == 1 && restored.Items[0].Title == "Opening Song", "SongsScheduleTests::schedulePersistence");
+
+        string folder = Path.Combine(Path.GetTempPath(), "lux-regression-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        string originalDirectory = AppPaths.SongsDirectory;
+        try
+        {
+            string songPath = Path.Combine(folder, "songs.json");
+            File.WriteAllText(songPath, "{");
+            AppPaths.SetSongsDirectory(folder);
+            var service = new DataService();
+            if (AppPaths.SongsDirectory != folder)
+                throw new InvalidOperationException("Test database directory was overridden by settings.");
+            bool blocked = false;
+            try { service.SaveSong(new Song()); }
+            catch (InvalidOperationException) { blocked = true; }
+            Assert(blocked && File.ReadAllText(songPath) == "{", "SongsScheduleTests::protectUnreadableSongs");
+
+            File.WriteAllText(songPath, "[]");
+            service = new DataService();
+            service.SaveSong(new Song { Title = "Ten", FontSize = 10 });
+            Assert(File.ReadAllText(songPath + ".bak") == "[]" && new DataService().GetSongs().Single().FontSize == 10,
+                "SongsScheduleTests::backupAndFontRoundTrip");
+
+            var vm = new LuxPresenter.ViewModels.ScheduleViewModel(service);
+            var original = new ScheduleItem { Title = "Active schedule" };
+            vm.Items.Add(original);
+            vm.SelectedItem = original;
+            string path = Path.Combine(folder, "invalid.json");
+            File.WriteAllText(path, """{"Items":[{},{"Presentation":null}]}""");
+            bool rejected = false;
+            try { vm.LoadFromFile(path); }
+            catch (InvalidDataException) { rejected = true; }
+            Assert(rejected && vm.Items.Single() == original && vm.SelectedItem == original && vm.HasUnsavedChanges,
+                "SongsScheduleTests::preserveActiveSchedule");
+        }
+        finally
+        {
+            AppPaths.SetSongsDirectory(originalDirectory);
+            Directory.Delete(folder, true);
+        }
 
         Log("********* Finished testing of SongsScheduleTests *********\n");
     }

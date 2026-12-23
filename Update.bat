@@ -7,13 +7,6 @@ echo             LuxPresenter Quick Patch Updater
 echo ========================================================
 echo.
 
-:: 1. Close LuxPresenter if running
-echo [1/4] Closing LuxPresenter if running...
-taskkill /F /IM LuxPresenter.exe >nul 2>&1
-taskkill /F /IM soffice.exe >nul 2>&1
-taskkill /F /IM soffice.bin >nul 2>&1
-ping 127.0.0.1 -n 2 >nul 2>&1
-
 :: 2. Locate installation directory
 echo [2/4] Locating LuxPresenter installation folder...
 set "TARGET_DIR="
@@ -54,8 +47,15 @@ if errorlevel 1 (
     )
 )
 
+:: Leave running user sessions intact. Locked files are reported as copy failures.
+tasklist /FI "IMAGENAME eq LuxPresenter.exe" /NH | findstr /I /C:"LuxPresenter.exe" >nul
+if not errorlevel 1 (
+    echo Close LuxPresenter before applying this patch.
+    pause
+    exit /b 1
+)
+if not exist "%~dp0LuxPresenter.dll" goto :COPY_FAILED
 echo Found installation at: "!TARGET_DIR!"
-echo.
 
 :: 3. Copy application binaries, libraries, scripts, and dependencies
 echo [3/4] Applying application and runtime updates...
@@ -66,21 +66,27 @@ if exist "%~dp0LuxPresenter.dll" (
 
 if exist "%~dp0LuxPresenter.exe" (
     copy /Y "%~dp0LuxPresenter.exe" "!TARGET_DIR!\LuxPresenter.exe" >nul
+    if errorlevel 1 goto :COPY_FAILED
 )
 
 :: Copy all supporting DLLs and JSON dependencies from patch
 copy /Y "%~dp0*.dll" "!TARGET_DIR!\" >nul 2>&1
+if errorlevel 1 goto :COPY_FAILED
 copy /Y "%~dp0*.json" "!TARGET_DIR!\" >nul 2>&1
+if errorlevel 1 goto :COPY_FAILED
 
 if exist "%~dp0impress_bridge.py" (
     copy /Y "%~dp0impress_bridge.py" "!TARGET_DIR!\impress_bridge.py" >nul
+    if errorlevel 1 goto :COPY_FAILED
 )
 
 if exist "%~dp0Data\bibles.json" (
     if not exist "!TARGET_DIR!\Data" mkdir "!TARGET_DIR!\Data" >nul 2>&1
     copy /Y "%~dp0Data\bibles.json" "!TARGET_DIR!\Data\bibles.json" >nul
+    if errorlevel 1 goto :COPY_FAILED
     if exist "%AppData%\LuxPresenter\Data" (
         copy /Y "%~dp0Data\bibles.json" "%AppData%\LuxPresenter\Data\bibles.json" >nul
+        if errorlevel 1 goto :COPY_FAILED
     )
 )
 
@@ -89,6 +95,7 @@ if exist "%~dp0Engines\LibreOffice" (
     echo [4/4] Installing LibreOffice Presentation Engine...
     echo (This may take a moment, please wait...)
     robocopy "%~dp0Engines\LibreOffice" "!TARGET_DIR!\Engines\LibreOffice" /E /NFL /NDL /NJH /NJS /nc /ns /np >nul 2>&1
+    if errorlevel 8 goto :COPY_FAILED
 )
 
 echo.
@@ -113,7 +120,7 @@ exit /b 1
 :COPY_FAILED
 echo.
 echo ========================================================
-echo [ERROR] Failed to replace LuxPresenter.dll.
+echo [ERROR] Patch files could not be copied. Check the package, permissions and open files.
 echo If installed in Program Files, please right-click
 echo 'Update.bat' and select 'Run as administrator'.
 echo ========================================================

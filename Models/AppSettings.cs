@@ -10,6 +10,7 @@ public class AppSettings
     public string? CustomSongDatabaseDirectory { get; set; }
     public bool IsDarkMode { get; set; } = false;
     public bool IsMediaGridView { get; set; } = true;
+    public OperatorWindowBounds? OperatorWindow { get; set; }
     public double LeftPaneWidth { get; set; } = 380;
 
     public List<string> PresetAlertMessages { get; set; } = new();
@@ -61,4 +62,10 @@ public class AppSettings
     public bool ShowLiveClock { get; set; } = false;
     public bool EnableStageWebServer { get; set; } = false;
     public int StageWebServerPort { get; set; } = 8080;
+}
+
+public sealed record OperatorWindowBounds(int Left, int Top, int Right, int Bottom)
+{
+    public bool IsValid => (long)Right - Left is > 0 and <= int.MaxValue &&
+                           (long)Bottom - Top is > 0 and <= int.MaxValue;
 }

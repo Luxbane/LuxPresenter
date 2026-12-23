@@ -1,6 +1,6 @@
 ; LuxPresenter Inno Setup Script
 #define MyAppName "LuxPresenter"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.3.1"
 #define MyAppPublisher "Luxbane"
 #define MyAppExeName "LuxPresenter.exe"
 #define SourceDir "..\Build"
@@ -36,7 +36,7 @@ Name: "{userdocs}\{#MyAppName}\Database"
 
 [Files]
 Source: "{#SourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb,display_log.txt,LuxPresenter.exe.WebView2\*,Data\songs.json,*.pptx,*.ppt,*.ppsx,*.pps,*.odp,*.pdf,Data\PresentationCache\*,Data\presentations.json"
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb,*_log.txt,Database\*,Data\settings.json,Data\media.json,Data\backgrounds.json,Data\Media\*,Data\Thumbnails\*,win-x64\*,Engines\LibreOffice\user_profile\*,LuxPresenter.exe.WebView2\*,Data\songs.json,*.pptx,*.ppt,*.ppsx,*.pps,*.odp,*.pdf,Data\PresentationCache\*,Data\presentations.json"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app.ico"

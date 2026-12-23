@@ -45,6 +45,8 @@ public partial class App : Application
 
             splash.Close();
             mainWindow.Show();
+            if (startupContext.Settings.OperatorWindow is { IsValid: true } bounds)
+                DisplayHelper.RestoreOperatorBounds(mainWindow, bounds);
             mainWindow.Activate();
         }
         catch (Exception ex)

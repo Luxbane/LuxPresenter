@@ -57,6 +57,9 @@ public partial class MainWindow : Window
 
         DataContext = _viewModel;
 
+        if (context.Settings.OperatorWindow is { IsValid: true })
+            WindowStartupLocation = WindowStartupLocation.Manual;
+
         ApplyInitialLayoutAndSettings(context.Settings);
 
         // Wire functional event groups
@@ -486,18 +489,6 @@ public partial class MainWindow : Window
 
     protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        try
-        {
-            var settings = _dataService.GetSettings();
-            double currentWidth = LeftPaneColumn.ActualWidth > 0 ? LeftPaneColumn.ActualWidth : LeftPaneColumn.Width.Value;
-            if (currentWidth >= 260 && currentWidth <= 650)
-            {
-                settings.LeftPaneWidth = currentWidth;
-                _dataService.SaveSettings(settings);
-            }
-        }
-        catch { }
-
         // Clean up orphaned presentation caches, media, and thumbnails on shutdown
         _cleanupService.CleanupOrphanedData();
 
@@ -511,6 +502,13 @@ public partial class MainWindow : Window
 
             e.Cancel = true;
             _isShuttingDown = true;
+            var settings = _dataService.GetSettings();
+            if (DisplayHelper.GetOperatorBounds(this) is { IsValid: true } bounds)
+                settings.OperatorWindow = bounds;
+            double paneWidth = LeftPaneColumn.ActualWidth;
+            if (paneWidth >= 260 && paneWidth <= 650)
+                settings.LeftPaneWidth = paneWidth;
+            _dataService.SaveSettings(settings);
             Hide();
 
             try

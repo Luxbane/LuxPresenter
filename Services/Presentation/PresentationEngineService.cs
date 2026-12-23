@@ -15,7 +15,14 @@ public class PresentationEngineService
 {
     private static readonly ConcurrentDictionary<string, PresentationDocument> _docCache = new();
 
+    private static readonly object LoadLock = new();
+
     public static PresentationDocument LoadDocument(string filePath)
+    {
+        lock (LoadLock) return LoadDocumentCore(filePath);
+    }
+
+    private static PresentationDocument LoadDocumentCore(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
         {
@@ -23,14 +30,17 @@ public class PresentationEngineService
         }
 
         string fullPath = Path.GetFullPath(filePath);
-        if (_docCache.TryGetValue(fullPath, out var cached))
+        var source = new FileInfo(fullPath);
+        string revision = $"{source.LastWriteTimeUtc.Ticks}-{source.Length}";
+        string cacheKey = fullPath + "|" + revision;
+        if (_docCache.TryGetValue(cacheKey, out var cached))
         {
             return cached;
         }
 
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
         string docHash = GetPathHash(fullPath);
-        string cacheDir = Path.Combine(AppPaths.PresentationCacheDirectory, docHash);
+        string cacheDir = Path.Combine(AppPaths.PresentationCacheDirectory, docHash, revision);
         Directory.CreateDirectory(cacheDir);
 
         string pdfPath;
@@ -67,7 +77,7 @@ public class PresentationEngineService
         }
 
         var doc = GenerateDocumentFromPdf(fullPath, pdfPath, cacheDir);
-        _docCache[fullPath] = doc;
+        _docCache[cacheKey] = doc;
         return doc;
     }
 
@@ -258,7 +268,8 @@ public class PresentationEngineService
         try
         {
             string fullPath = Path.GetFullPath(filePath);
-            _docCache.TryRemove(fullPath, out _);
+            foreach (var key in _docCache.Keys.Where(key => key.StartsWith(fullPath + "|", StringComparison.OrdinalIgnoreCase)))
+                _docCache.TryRemove(key, out _);
 
             string docHash = GetPathHash(fullPath);
             string cacheDir = Path.Combine(AppPaths.PresentationCacheDirectory, docHash);
