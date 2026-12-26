@@ -49,3 +49,16 @@ inspect.ps1
 # Bundled Engines & Extensions (Keep in installer/releases, not Git repository)
 Engines/
 Extensions/
+
+# Local .NET workspace
+/.dotnet/
+
+# User song databases, media, and schedules
+/Database/
+/Data/songs.json
+/Data/songs.json.bak
+/Data/Media/*
+!/Data/Media/.gitkeep
+/Data/Thumbnails/
+*.lps
+*.fws
